@@ -5,7 +5,7 @@
  * 让 AI 逐渐适应用户的偏好。
  */
 
-import { getDataRoot, getStorage } from "./config.js";
+import { getDataRoot, getStorage, sanitizePathId } from "./config.js";
 import { logger } from "./utils.js";
 import { adjustFactImportance, loadLongTerm } from "./memory.js";
 import { Mutex, withLock, getOrCreateMutex } from "./mutex.js";
@@ -27,7 +27,7 @@ function feedbackDir(): string {
 }
 
 function feedbackFile(userId: string): string {
-  return [feedbackDir(), `${userId}.json`].join("/").replace(/\/+/g, "/");
+  return [feedbackDir(), `${sanitizePathId(userId)}.json`].join("/").replace(/\/+/g, "/");
 }
 
 export async function saveFeedback(
@@ -56,7 +56,7 @@ export async function saveFeedback(
 
   // 反馈闭环 → 调整记忆重要性
   try {
-    const memory = await loadLongTerm();
+    const memory = await loadLongTerm(userId);
     const relatedFacts = findRelatedFacts(entry.userMessage, memory.facts, 2);
 
     let delta = 0;
@@ -66,7 +66,7 @@ export async function saveFeedback(
 
     for (const fact of relatedFacts) {
       const newContent = entry.type === "correction" ? entry.correctionText : undefined;
-      await adjustFactImportance(fact.topic, delta, newContent);
+      await adjustFactImportance(userId, fact.topic, delta, newContent);
     }
   } catch {
     // 重要性调整失败不影响反馈存储

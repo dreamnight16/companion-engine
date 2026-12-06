@@ -10,9 +10,10 @@ import { getDataRoot, getStorage, sanitizePathId } from "./config.js";
 import { logger, retry } from "./utils.js";
 import { Mutex, withLock, getOrCreateMutex } from "./mutex.js";
 
-// Shared mutexes for files accessed by multiple callers
-const _ltmMutex = new Mutex();
-const _learnedMutex = new Mutex();
+// 长期记忆按 scope（会话 / agent）隔离，锁也按 scope 分开，
+// 避免一个用户的读写阻塞另一个用户。
+const _ltmMutexes = new Map<string, Mutex>();
+const _learnedMutexes = new Map<string, Mutex>();
 const _convMutexes = new Map<string, Mutex>();
 
 // ---- 类型 ----
@@ -50,13 +51,38 @@ export interface MemoryContext {
 // ---- 路径工具 ----
 
 function convDir() { return [getDataRoot(), "data", "conversations"].join("/").replace(/\/+/g, "/"); }
-function ltmPath() { return [getDataRoot(), "data", "long-term-memory.json"].join("/").replace(/\/+/g, "/"); }
-function learnedPath() { return [getDataRoot(), "data", "learned-interests.json"].join("/").replace(/\/+/g, "/"); }
+
+/**
+ * 长期记忆必须绑定 scope（会话 / agent 标识）。空 scope 会静默共享记忆，
+ * 因此这里直接拒绝，而不是回退到全局文件。
+ */
+export function normalizeMemoryScope(scope: string): string {
+  if (typeof scope !== "string" || scope.trim() === "") {
+    throw new Error("memory scope is required: pass a session or agent id");
+  }
+  return sanitizePathId(scope);
+}
+
+function memoryDir(scope: string) {
+  return [getDataRoot(), "data", "memory", normalizeMemoryScope(scope)].join("/").replace(/\/+/g, "/");
+}
+function ltmPath(scope: string) { return [memoryDir(scope), "long-term-memory.json"].join("/").replace(/\/+/g, "/"); }
+function learnedPath(scope: string) { return [memoryDir(scope), "learned-interests.json"].join("/").replace(/\/+/g, "/"); }
+
+/** 0.5.0 及更早版本的全局文件，仅用于迁移读取，不再写入。 */
+function legacyLtmPath() { return [getDataRoot(), "data", "long-term-memory.json"].join("/").replace(/\/+/g, "/"); }
+function legacyLearnedPath() { return [getDataRoot(), "data", "learned-interests.json"].join("/").replace(/\/+/g, "/"); }
 
 /** 确保数据目录存在 */
 async function ensureDirs() {
   const storage = getStorage();
   const dir = convDir();
+  if (!(await storage.exists(dir))) await storage.mkdir(dir, { recursive: true });
+}
+
+async function ensureMemoryDir(scope: string) {
+  const storage = getStorage();
+  const dir = memoryDir(scope);
   if (!(await storage.exists(dir))) await storage.mkdir(dir, { recursive: true });
 }
 
@@ -171,32 +197,36 @@ export async function saveSummary(userId: string, summary: string): Promise<void
 
 // ---- 长期记忆 ----
 
-/** 加载长期记忆 */
-export async function loadLongTerm(): Promise<LongTermMemory> {
+/** 加载某个 scope 的长期记忆 */
+export async function loadLongTerm(scope: string): Promise<LongTermMemory> {
   const storage = getStorage();
-  if (!(await storage.exists(ltmPath()))) {
+  const safeScope = normalizeMemoryScope(scope);
+  if (!(await storage.exists(ltmPath(safeScope)))) {
     return { facts: [], lastUpdated: new Date().toISOString() };
   }
   try {
-    return JSON.parse(await storage.read(ltmPath())) as LongTermMemory;
+    return JSON.parse(await storage.read(ltmPath(safeScope))) as LongTermMemory;
   } catch (err) {
     logger.warn("无法读取长期记忆，返回空记忆:", err);
     return { facts: [], lastUpdated: new Date().toISOString() };
   }
 }
 
-/** 保存长期记忆 */
-async function saveLongTerm(memory: LongTermMemory) {
+/** 保存某个 scope 的长期记忆；调用方需持有该 scope 的锁。 */
+async function saveLongTerm(memory: LongTermMemory, scope: string) {
+  const safeScope = normalizeMemoryScope(scope);
+  await ensureMemoryDir(safeScope);
   memory.lastUpdated = new Date().toISOString();
-  await getStorage().writeAtomic(ltmPath(), JSON.stringify(memory, null, 2));
+  await getStorage().writeAtomic(ltmPath(safeScope), JSON.stringify(memory, null, 2));
 }
 
 /**
  * 更新长期记忆中的事实
  */
-export async function updateFact(topic: string, content: string) {
-  await withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+export async function updateFact(scope: string, topic: string, content: string) {
+  const safeScope = normalizeMemoryScope(scope);
+  await withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const existing = memory.facts.find(
       (f) => f.topic === topic || f.content.includes(content.slice(0, 10)),
     );
@@ -224,16 +254,17 @@ export async function updateFact(topic: string, content: string) {
       logger.debug(`长期记忆新增: ${topic}`);
     }
 
-    await saveLongTerm(memory);
+    await saveLongTerm(memory, safeScope);
   });
 }
 
 /**
  * 应用艾宾浩斯遗忘曲线
  */
-export async function applyForgettingCurve() {
-  await withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+export async function applyForgettingCurve(scope: string) {
+  const safeScope = normalizeMemoryScope(scope);
+  await withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const now = Date.now();
     const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
     const SIXTY_DAYS = 60 * 24 * 60 * 60 * 1000;
@@ -265,7 +296,7 @@ export async function applyForgettingCurve() {
     });
 
     if (before !== memory.facts.length) {
-      await saveLongTerm(memory);
+      await saveLongTerm(memory, safeScope);
     }
   });
 }
@@ -273,9 +304,10 @@ export async function applyForgettingCurve() {
 /**
  * 构建注入提示词的记忆上下文 — 三维评分排序
  */
-export async function buildMemoryContext(maxFacts = 5, userQuery?: string): Promise<MemoryContext> {
-  return withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+export async function buildMemoryContext(scope: string, maxFacts = 5, userQuery?: string): Promise<MemoryContext> {
+  const safeScope = normalizeMemoryScope(scope);
+  return withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const now = Date.now();
 
     const score = (f: Fact): number => {
@@ -297,7 +329,7 @@ export async function buildMemoryContext(maxFacts = 5, userQuery?: string): Prom
     for (const fact of selected) {
       fact.lastAccess = new Date().toISOString();
     }
-    if (selected.length > 0) await saveLongTerm(memory);
+    if (selected.length > 0) await saveLongTerm(memory, safeScope);
 
     return {
       highConfidence: selectedHigh.map((f) => f.content),
@@ -309,9 +341,10 @@ export async function buildMemoryContext(maxFacts = 5, userQuery?: string): Prom
 /**
  * 多维度记忆评分 — 用于检索与当前查询最相关的记忆
  */
-export async function scoreMemoryFacts(userId: string, query: string, topN = 5): Promise<Fact[]> {
-  return withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+export async function scoreMemoryFacts(scope: string, query: string, topN = 5): Promise<Fact[]> {
+  const safeScope = normalizeMemoryScope(scope);
+  return withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const now = Date.now();
 
     const scored = memory.facts.map((fact) => {
@@ -327,7 +360,7 @@ export async function scoreMemoryFacts(userId: string, query: string, topN = 5):
     for (const fact of top) {
       fact.lastAccess = new Date().toISOString();
     }
-    if (top.length > 0) await saveLongTerm(memory);
+    if (top.length > 0) await saveLongTerm(memory, safeScope);
 
     return top;
   });
@@ -375,26 +408,29 @@ function expRecencyDecay(lastTimestamp: string, now: number): number {
 
 // ---- 重要性调整（反馈闭环） ----
 
-export async function deleteFact(topic: string): Promise<void> {
-  await withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+export async function deleteFact(scope: string, topic: string): Promise<void> {
+  const safeScope = normalizeMemoryScope(scope);
+  await withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const before = memory.facts.length;
     memory.facts = memory.facts.filter((f) => f.topic !== topic);
     if (memory.facts.length !== before) {
       memory.lastUpdated = new Date().toISOString();
-      await saveLongTerm(memory);
+      await saveLongTerm(memory, safeScope);
       logger.debug(`记忆删除: ${topic}`);
     }
   });
 }
 
 export async function adjustFactImportance(
+  scope: string,
   topic: string,
   delta: number,
   newContent?: string,
 ): Promise<void> {
-  await withLock(_ltmMutex, async () => {
-    const memory = await loadLongTerm();
+  const safeScope = normalizeMemoryScope(scope);
+  await withLock(getOrCreateMutex(_ltmMutexes, safeScope), async () => {
+    const memory = await loadLongTerm(safeScope);
     const fact = memory.facts.find(
       (f) => f.topic === topic || f.content.includes(topic.slice(0, 10)),
     );
@@ -408,7 +444,7 @@ export async function adjustFactImportance(
     }
     fact.lastAccess = new Date().toISOString();
 
-    await saveLongTerm(memory);
+    await saveLongTerm(memory, safeScope);
     logger.debug(`记忆重要性调整: ${topic} ${delta >= 0 ? "+" : ""}${delta} → ${fact.importance.toFixed(2)}`);
   });
 }
@@ -444,12 +480,81 @@ ${conversationText}
 
     const facts: { topic: string; content: string }[] = JSON.parse(jsonMatch[0]);
     for (const fact of facts) {
-      await updateFact(fact.topic, fact.content);
+      await updateFact(userId, fact.topic, fact.content);
     }
     logger.info(`从对话中提取了 ${facts.length} 条事实`);
   } catch (err) {
     logger.warn("事实提取失败:", err);
   }
+}
+
+// ---- 旧数据迁移 ----
+
+export interface MemoryMigrationResult {
+  migrated: boolean;
+  reason?: "no-legacy-data" | "target-exists" | "legacy-unreadable";
+  scope: string;
+  copied: string[];
+  /** 迁移只复制，不删除旧文件；旧版本可直接回退读取。 */
+  sourcePreserved: true;
+}
+
+/**
+ * 把 0.5.0 的全局长期记忆复制到指定 scope。
+ *
+ * 旧文件保留在原处，不做删除或改名：迁移后若需回退旧版本，数据仍在。
+ * 目标已存在时拒绝覆盖，避免把用户新产生的记忆冲掉。
+ */
+export async function migrateLegacyMemory(scope: string): Promise<MemoryMigrationResult> {
+  const storage = getStorage();
+  const safeScope = normalizeMemoryScope(scope);
+  const files = [
+    { label: "long-term-memory.json", source: legacyLtmPath(), target: ltmPath(safeScope) },
+    { label: "learned-interests.json", source: legacyLearnedPath(), target: learnedPath(safeScope) },
+  ];
+
+  const present: typeof files = [];
+  for (const file of files) {
+    if (await storage.exists(file.source)) present.push(file);
+  }
+  if (present.length === 0) {
+    return { migrated: false, reason: "no-legacy-data", scope: safeScope, copied: [], sourcePreserved: true };
+  }
+
+  for (const file of files) {
+    if (await storage.exists(file.target)) {
+      return { migrated: false, reason: "target-exists", scope: safeScope, copied: [], sourcePreserved: true };
+    }
+  }
+
+  const payloads: Array<{ file: typeof files[number]; raw: string }> = [];
+  for (const file of present) {
+    try {
+      const raw = await storage.read(file.source);
+      const parsed: unknown = JSON.parse(raw);
+      const valid = file.label === "long-term-memory.json"
+        ? Array.isArray((parsed as { facts?: unknown }).facts)
+        : Array.isArray((parsed as { interests?: unknown }).interests);
+      if (!valid) throw new Error("unexpected shape");
+      payloads.push({ file, raw });
+    } catch (err) {
+      logger.warn(`旧记忆文件无法解析，跳过迁移: ${file.source}`, err);
+      return { migrated: false, reason: "legacy-unreadable", scope: safeScope, copied: [], sourcePreserved: true };
+    }
+  }
+
+  await ensureMemoryDir(safeScope);
+  for (const payload of payloads) {
+    await storage.writeAtomic(payload.file.target, payload.raw);
+  }
+
+  logger.info(`长期记忆已迁移到 scope=${safeScope}: ${payloads.map((p) => p.file.label).join(", ")}`);
+  return {
+    migrated: true,
+    scope: safeScope,
+    copied: payloads.map((p) => p.file.label),
+    sourcePreserved: true,
+  };
 }
 
 // ---- 渐进式学习 ----
@@ -466,21 +571,24 @@ export interface LearnedInterests {
   rejected: { topic: string; reason: string }[];
 }
 
-export async function loadLearnedInterests(): Promise<LearnedInterests> {
+export async function loadLearnedInterests(scope: string): Promise<LearnedInterests> {
   const storage = getStorage();
-  if (!(await storage.exists(learnedPath()))) {
+  const safeScope = normalizeMemoryScope(scope);
+  if (!(await storage.exists(learnedPath(safeScope)))) {
     return { interests: [], rejected: [] };
   }
   try {
-    return JSON.parse(await storage.read(learnedPath())) as LearnedInterests;
+    return JSON.parse(await storage.read(learnedPath(safeScope))) as LearnedInterests;
   } catch {
     return { interests: [], rejected: [] };
   }
 }
 
-async function saveLearnedInterests(data: LearnedInterests) {
-  await withLock(_learnedMutex, () =>
-    getStorage().writeAtomic(learnedPath(), JSON.stringify(data, null, 2))
+async function saveLearnedInterests(scope: string, data: LearnedInterests) {
+  const safeScope = normalizeMemoryScope(scope);
+  await ensureMemoryDir(safeScope);
+  await withLock(getOrCreateMutex(_learnedMutexes, safeScope), () =>
+    getStorage().writeAtomic(learnedPath(safeScope), JSON.stringify(data, null, 2))
   );
 }
 
@@ -496,7 +604,7 @@ export async function analyzeUserInterests(
     .map((t) => `[${t.role === "user" ? "他" : "她"}]: ${t.content}`)
     .join("\n");
 
-  const current = await loadLearnedInterests();
+  const current = await loadLearnedInterests(userId);
 
   const prompt = `请分析以下对话中用户反复提到的话题。
 
@@ -553,7 +661,7 @@ action 为 "learn" 或 "reject"。对于 reject，在 her_angle 中说明原因�
       }
     }
 
-    if (items.length > 0) await saveLearnedInterests(current);
+    if (items.length > 0) await saveLearnedInterests(userId, current);
   } catch (err) {
     logger.warn("兴趣分析失败:", err);
   }

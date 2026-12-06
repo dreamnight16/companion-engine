@@ -25,6 +25,7 @@ import {
   createAIProvider,
   loadConfig,
   loadProfile,
+  PipelineStreamError,
   processMessage,
   processMessageStream,
 } from "@sixtdreamnight/companion-engine";
@@ -40,11 +41,37 @@ const context = { model, config, profile };
 const reply = await processMessage("user-1", "こんにちは！", context);
 console.log(reply);
 
-// ストリーミングパイプライン（トークン単位）
-for await (const chunk of processMessageStream("user-1", "こんにちは！", context)) {
-  process.stdout.write(chunk);
+// ストリーミングパイプライン（トークン単位、キャンセル可能）
+const controller = new AbortController();
+try {
+  for await (const chunk of processMessageStream("user-1", "こんにちは！", context, {
+    signal: controller.signal,
+  })) {
+    process.stdout.write(chunk);
+  }
+} catch (err) {
+  if (err instanceof PipelineStreamError) {
+    console.error(err.code, err.partialReply);
+  } else {
+    throw err;
+  }
 }
 ```
+
+## メモリスコープ
+
+長期記憶はデータルート以下のスコープごとに保存されます。
+
+```
+data/memory/<scope>/long-term-memory.json
+data/memory/<scope>/learned-interests.json
+```
+
+`loadLongTerm`、`updateFact`、`buildMemoryContext` などの長期記憶関数には、
+安定したセッション ID またはエージェント ID を最初の引数として渡します。空の
+スコープはエラーになります。旧バージョンのグローバルファイルは
+`migrateLegacyMemory(scope)` で 1 つのスコープにコピーできます。移行はコピーの
+みで旧ファイルを削除せず、既にデータがあるスコープは上書きしません。
 
 ## API 概要
 
@@ -55,7 +82,7 @@ for await (const chunk of processMessageStream("user-1", "こんにちは！", c
 | **Personality** | キャラクターエンジン — 気分、話題提案、感情的サポート、セッション管理 |
 | **Emotion** | ステートフル感情モデル — 7 感情 + 確率的遷移 |
 | **Relationship** | 好感度システム、関係段階、告白/別れ、好感度減衰、複数キャラ対応 |
-| **Memory** | 短期/長期記憶、要約、忘却曲線、意味検索 |
+| **Memory** | 短期記憶とスコープ別の長期記憶、要約、忘却曲線、意味検索 |
 | **Safety** | Regex 安全チェックをデフォルトに、LLM/複合チェッカーを任意注入、プロファイル検証 |
 | **Scheduler** | cron ベースのバックグラウンドタスクスケジューラ |
 | **Search** | Web 検索および会話履歴検索 |
@@ -68,7 +95,8 @@ for await (const chunk of processMessageStream("user-1", "こんにちは！", c
 ## 主要機能 (v0.5.0)
 
 - **永続セッション**: `JsonCheckpointer` プロセス再起動後も保持
-- **ストリーミングパイプライン**: `processMessageStream()` トークンレベルの非同期ジェネレータ
+- **長期記憶の分離**: セッション/エージェントごとのファイルと、コピーのみの旧データ移行
+- **ストリーミングパイプライン**: `processMessageStream()` トークンレベルの非同期ジェネレータ。キャンセルと型付きエラーに対応
 - **感情モデル**: 7 状態感情システム + 強度追跡
 - **好感度減衰**: 7 日間の非アクティブ後に徐々に減少
 - **複数キャラクター関係**: 各キャラクターが独立した状態を保持
@@ -91,9 +119,14 @@ for await (const chunk of processMessageStream("user-1", "こんにちは！", c
 
 ### エラー境界
 
-モデルとバックアップモデルの呼び出しに失敗した場合はログに記録し、中立的な
-フォールバック応答を返します。メモリや後処理の失敗で生成済みの応答を失わない
-よう、両パイプラインは失敗したステージを記録して利用可能な結果を返します。
+モデルまたはバックアップモデルがトークンを 1 つも出力する前に失敗した場合は、
+中立的なフォールバック応答を返します。`processMessageStream()` が出力を開始した
+後にモデルが失敗すると `PipelineStreamError` をスローします。`code` は
+`"provider_error"`、`partialReply` には受信済みの部分テキストが入り、そのターンは
+保存されません。signal を abort した場合も abort 理由をスローし、ターンは保存
+されません。蓄積された出力が安全チェックに通らない場合は
+`code: "output_blocked"` と `safeReply` を伴ってスローし、ブロックされたチャンクは
+出力されません。メモリや後処理の失敗で生成済みの応答を失うことはありません。
 `loadConfig()` と `createAIProvider()` の設定・provider 作成エラーは呼び出し側に
 明示的なエラーとして返します。
 

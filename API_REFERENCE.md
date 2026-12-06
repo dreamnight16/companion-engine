@@ -5,11 +5,31 @@
 ### `processMessage(userId, userMessage, ctx) -> Promise<string[]>`
 处理一条消息，返回 AI 回复气泡数组。5 阶段管道：PreProcess → Memory → Context → Generation → PostProcess。
 
-### `processMessageStream(userId, userMessage, ctx) -> AsyncGenerator<string>`
-流式版本，逐 token yield。前 3 阶段同步，Generation 流式输出，PostProcess 在流结束后保存。
+### `processMessageStream(userId, userMessage, ctx, options?) -> AsyncGenerator<string>`
+流式版本，逐 token yield。前 3 阶段完成后进入 Generation，PostProcess 在流结束后保存。
 
-Provider 调用失败时返回中性的降级文本。记忆或后处理失败会记录对应阶段并尽量
-保留已生成的回复；配置加载和 provider 创建错误不会被静默转换。
+```typescript
+interface StreamOptions {
+  signal?: AbortSignal;
+}
+
+type PipelineStreamErrorCode = "provider_error" | "output_blocked";
+
+class PipelineStreamError extends Error {
+  readonly code: PipelineStreamErrorCode;
+  readonly partialReply: string;
+  readonly safeReply?: string;
+}
+```
+
+- 尚未输出任何 token 时 provider 失败：yield 中性降级文本，并继续后处理。
+- 已输出 token 后 provider 失败：抛出 `PipelineStreamError`，`code` 为
+  `"provider_error"`，`partialReply` 为已收到的文本；本轮不写入历史。
+- `signal` 取消：抛出 `signal.reason`；本轮不写入历史。
+- 累计输出未通过安全检查：抛出 `PipelineStreamError`，`code` 为
+  `"output_blocked"`，`safeReply` 为可替代的安全回复；被拦截的文本不会输出。
+- 记忆或后处理失败会记录对应阶段并尽量保留已生成的回复；配置加载和 provider
+  创建错误不会被静默转换。
 
 ### `PipelineContext`
 ```typescript
@@ -185,11 +205,22 @@ the caller wires them explicitly.
 | `loadShortTerm(userId, maxTurns)` | 加载短期记忆 |
 | `saveShortTerm(userId, userMsg, aiMsg)` | 追加对话 |
 | `buildMessageHistory(userId, maxTurns)` | 转为 LLM 消息格式 |
-| `loadLongTerm()` | 加载长期记忆 |
-| `updateFact(topic, content)` | 更新/新增事实 |
-| `applyForgettingCurve()` | 艾宾浩斯遗忘曲线 |
-| `buildMemoryContext(maxFacts, query?)` | 多维度评分检索 |
+| `loadLongTerm(scope)` | 加载该作用域的长期记忆 |
+| `updateFact(scope, topic, content)` | 更新/新增事实 |
+| `deleteFact(scope, topic)` | 删除事实 |
+| `adjustFactImportance(scope, topic, delta, newContent?)` | 调整事实重要性 |
+| `applyForgettingCurve(scope)` | 艾宾浩斯遗忘曲线 |
+| `buildMemoryContext(scope, maxFacts?, query?)` | 多维度评分检索 |
+| `scoreMemoryFacts(scope, query, topN?)` | 按查询给事实打分 |
+| `loadLearnedInterests(scope)` | 加载该作用域的兴趣记忆 |
 | `extractFactsFromConversation(userId, generateText)` | LLM 事实提取 |
+| `normalizeMemoryScope(scope)` | 校验并规范化作用域名 |
+| `migrateLegacyMemory(scope)` | 把旧全局文件复制到作用域，不删除源文件 |
+
+长期记忆路径为 `data/memory/<scope>/long-term-memory.json` 与
+`data/memory/<scope>/learned-interests.json`。`migrateLegacyMemory` 返回
+`MemoryMigrationResult`；目标作用域已有任一文件时返回 `target-exists`，旧文件
+损坏时返回 `legacy-unreadable`，两种情况都不写入。
 
 ---
 

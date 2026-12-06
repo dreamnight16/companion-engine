@@ -82,6 +82,45 @@ export function cleanupSessions(): void {
 
 const PIPELINE_FALLBACK = "当前无法生成回复，请稍后重试。";
 
+export interface StreamOptions {
+  /** 取消信号：会传入 AI SDK，并在每个阶段和 token 之间检查。 */
+  signal?: AbortSignal;
+}
+
+export type PipelineStreamErrorCode = "provider_error" | "output_blocked";
+
+/**
+ * 流式生成在已经输出部分 token 后失败时抛出。
+ * 调用方可用 partialReply 保留已显示内容，用 safeReply 替换被安全策略拦截的内容。
+ */
+export class PipelineStreamError extends Error {
+  readonly code: PipelineStreamErrorCode;
+  readonly partialReply: string;
+  readonly safeReply?: string;
+
+  constructor(
+    code: PipelineStreamErrorCode,
+    message: string,
+    partialReply: string,
+    options?: { cause?: unknown; safeReply?: string },
+  ) {
+    super(message);
+    this.name = "PipelineStreamError";
+    this.code = code;
+    this.partialReply = partialReply;
+    this.safeReply = options?.safeReply;
+    if (options?.cause !== undefined) this.cause = options.cause;
+  }
+}
+
+function abortReason(signal?: AbortSignal): Error {
+  return signal?.reason instanceof Error ? signal.reason : new Error("pipeline aborted");
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortReason(signal);
+}
+
 async function getSummaryState(
   userId: string,
   cp: Checkpointer<SummaryState>,
@@ -230,11 +269,15 @@ export async function* processMessageStream(
   userId: string,
   userMessage: string,
   ctx: PipelineContext,
+  options: StreamOptions = {},
 ): AsyncGenerator<string, void, void> {
   const cid = createCorrelationId();
   const log = cidLogger(cid);
   const { model, config, profile } = ctx;
   const cp = _getCheckpointer(ctx);
+  const { signal } = options;
+
+  throwIfAborted(signal);
 
   if (!checkRateLimit(userId)) {
     log.info(`Rate limited: ${userId}`);
@@ -246,6 +289,7 @@ export async function* processMessageStream(
 
   // Stage 1: PreProcess
   const pre = await preProcessStage({ userId, userMessage, model, config, profile, correlationId: cid });
+  throwIfAborted(signal);
   if (pre.earlyReturn !== null) {
     await saveShortTerm(userId, userMessage, pre.earlyReturn);
     for (const bubble of splitForChat(pre.earlyReturn)) {
@@ -279,6 +323,7 @@ export async function* processMessageStream(
       summaryState: prevState || { totalTurns: 1, lastSummaryTurn: 0 },
     };
   }
+  throwIfAborted(signal);
 
   // Stage 3: Context
   let ctxOut: Awaited<ReturnType<typeof contextStage>>;
@@ -301,8 +346,10 @@ export async function* processMessageStream(
 
   // Stage 4: Generation — 流式
   let reply = "";
+  let emitted = false;
   try {
     const { streamText } = await import("ai");
+    throwIfAborted(signal);
     const result = streamText({
       model,
       system: ctxOut.systemPrompt,
@@ -315,30 +362,55 @@ export async function* processMessageStream(
       ],
       maxOutputTokens: config.ai.maxTokens || 1024,
       temperature: config.ai.temperature || 0.85,
+      abortSignal: signal,
     });
 
     for await (const chunk of result.textStream) {
-      reply += chunk;
+      throwIfAborted(signal);
+      const candidate = reply + chunk;
+      const outputCheck = checkOutput(candidate);
+      if (!outputCheck.ok) {
+        log.warn("Streaming output blocked by safety check");
+        recordPipelineError("stream_output_blocked");
+        throw new PipelineStreamError(
+          "output_blocked",
+          "stream output blocked by safety check",
+          candidate,
+          { safeReply: outputCheck.cleaned || fallbackRefusal() },
+        );
+      }
+      reply = candidate;
+      emitted = true;
       yield chunk;
     }
   } catch (err) {
+    // 取消走独立路径：不把取消当成供应商故障，也不保存这一轮。
+    if (signal?.aborted) throw abortReason(signal);
+    if (err instanceof PipelineStreamError) throw err;
+
     log.error("Stream generation failed:", err);
     recordPipelineError("stream_generation_failed");
-    const fallback = PIPELINE_FALLBACK;
-    reply = fallback;
-    yield fallback;
+    if (emitted) {
+      // 已经有 token 显示给用户，不能再追加一条兜底回复或假装成功。
+      throw new PipelineStreamError(
+        "provider_error",
+        "stream provider failed after partial output",
+        reply,
+        { cause: err },
+      );
+    }
+    reply = PIPELINE_FALLBACK;
+    yield reply;
   }
 
-  // Stage 4b: Output safety check (best-effort in streaming mode)
-  const outputCheck = checkOutput(reply);
-  if (!outputCheck.ok) {
-    log.warn("Streaming output required safety correction");
-    reply = outputCheck.cleaned !== undefined && outputCheck.cleaned !== ""
-      ? outputCheck.cleaned
-      : fallbackRefusal();
+  // 空流同样视为失败；否则会把空 assistant 消息写进历史。
+  if (!reply) {
+    reply = PIPELINE_FALLBACK;
+    yield reply;
   }
 
   // Stage 5: PostProcess
+  throwIfAborted(signal);
   try {
     await postProcessStage({
       userId,
@@ -351,6 +423,7 @@ export async function* processMessageStream(
       correlationId: cid,
     });
   } catch (err) {
+    if (signal?.aborted) throw abortReason(signal);
     log.error("Post-process stage failed after streaming reply:", err);
     recordPipelineError("postprocess_stage_failed");
   }

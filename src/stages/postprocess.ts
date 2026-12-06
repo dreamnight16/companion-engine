@@ -80,7 +80,7 @@ export async function postProcessStage(input: PostProcessInput): Promise<string[
       if (match) {
         // 话题用匹配内容中实际捕获的部分，而非无意义的首2字符
         const topic = match[1] || match[0].slice(0, 10);
-        await updateFact(topic, match[0]);
+        await updateFact(userId, topic, match[0]);
         break;
       }
     }

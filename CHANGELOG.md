@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased (0.5.0)
+
+### Breaking Changes
+- 长期记忆 API 增加必填 `scope` 参数：`loadLongTerm`, `updateFact`, `deleteFact`,
+  `adjustFactImportance`, `applyForgettingCurve`, `buildMemoryContext`,
+  `scoreMemoryFacts`, `loadLearnedInterests`。空作用域直接抛错。
+- 长期记忆从 `data/long-term-memory.json` 与 `data/learned-interests.json`
+  改为 `data/memory/<scope>/` 下的独立文件。
+
+### Added
+- `migrateLegacyMemory(scope)`：只复制旧全局文件，不删除源文件；目标已有数据或
+  旧文件损坏时不写入。
+- `normalizeMemoryScope(scope)` 与 `MemoryMigrationResult` 类型导出。
+- `processMessageStream(..., { signal })` 支持取消；取消后不保存本轮。
+- `PipelineStreamError`：区分 `provider_error` 与 `output_blocked`，携带
+  `partialReply` 或 `safeReply`。
+
+### Fixed
+- 流式输出在累计文本触发安全检查时立即停止，被拦截的块不会发送。
+- Provider 在输出中途失败时不再把降级文本拼进回复。
+- 反馈、遗忘曲线和长期记忆消费者全部按用户/会话作用域读写。
+
+### Tests
+- 新增 `tests/memory-scope.test.ts`（6 项）与 `tests/pipeline-stream.test.ts`（5 项）。
+  完整套件仍有 `tests/feedback.test.ts` 的 5 秒超时，该失败在改动前的 HEAD
+  上可复现，本版本未修改该测试。
+
 ## v0.4.0 (2026-06-12)
 
 ### Breaking Changes

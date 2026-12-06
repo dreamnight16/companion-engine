@@ -29,6 +29,9 @@ export {
 // ---- Pipeline ----
 export {
   type PipelineContext,
+  type StreamOptions,
+  type PipelineStreamErrorCode,
+  PipelineStreamError,
   processMessage,
   processMessageStream,
   cleanupSessions,
@@ -159,6 +162,9 @@ export {
   loadSummary,
   saveSummary,
   loadLongTerm,
+  normalizeMemoryScope,
+  migrateLegacyMemory,
+  type MemoryMigrationResult,
   updateFact,
   applyForgettingCurve,
   buildMemoryContext,

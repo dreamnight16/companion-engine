@@ -52,8 +52,8 @@ export async function memoryStage(
   const { userId, model, config } = input;
 
   const history = await buildMessageHistory(userId, config.memory.maxHistoryTurns);
-  const memoryContext = await buildMemoryContext(config.memory.maxFactsInContext, input.userMessage);
-  const learnedInterests = (await loadLearnedInterests()).interests;
+  const memoryContext = await buildMemoryContext(userId, config.memory.maxFactsInContext, input.userMessage);
+  const learnedInterests = (await loadLearnedInterests(userId)).interests;
   const fullHistory = await loadShortTerm(userId, 9999);
 
   let state = existingState || {

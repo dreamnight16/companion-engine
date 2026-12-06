@@ -25,6 +25,7 @@ import {
   createAIProvider,
   loadConfig,
   loadProfile,
+  PipelineStreamError,
   processMessage,
   processMessageStream,
 } from "@sixtdreamnight/companion-engine";
@@ -40,11 +41,37 @@ const context = { model, config, profile };
 const reply = await processMessage("user-1", "Hello!", context);
 console.log(reply);
 
-// Streaming pipeline (token-level)
-for await (const chunk of processMessageStream("user-1", "Hello!", context)) {
-  process.stdout.write(chunk);
+// Streaming pipeline (token-level, cancellable)
+const controller = new AbortController();
+try {
+  for await (const chunk of processMessageStream("user-1", "Hello!", context, {
+    signal: controller.signal,
+  })) {
+    process.stdout.write(chunk);
+  }
+} catch (err) {
+  if (err instanceof PipelineStreamError) {
+    console.error(err.code, err.partialReply);
+  } else {
+    throw err;
+  }
 }
 ```
+
+## Memory scoping
+
+Long-term memory is stored per scope under the data root:
+
+```
+data/memory/<scope>/long-term-memory.json
+data/memory/<scope>/learned-interests.json
+```
+
+Pass a stable session or agent id as the first argument to `loadLongTerm`,
+`updateFact`, `buildMemoryContext`, and the other long-term memory functions.
+Blank scopes are rejected. Existing installations can copy the old global files
+into one scope with `migrateLegacyMemory(scope)`; the copy never deletes the
+legacy files, and an existing scope is not overwritten.
 
 ## API Overview
 
@@ -55,7 +82,7 @@ for await (const chunk of processMessageStream("user-1", "Hello!", context)) {
 | **Personality** | Character engine — mood, topic suggestion, emotional support, session management |
 | **Emotion** | Stateful emotion model — 7 emotions with probabilistic transitions |
 | **Relationship** | Affection system, relationship stages, confession/breakup, affection decay, multi-character |
-| **Memory** | Short-term / long-term memory, summarization, forgetting curve, semantic search |
+| **Memory** | Short-term memory and scoped long-term memory, summarization, forgetting curve, semantic search |
 | **Safety** | Regex safety by default, optional injected LLM/composite checker, profile validation |
 | **Scheduler** | Cron-based background task scheduler |
 | **Search** | Web search and conversation history search |
@@ -68,7 +95,8 @@ for await (const chunk of processMessageStream("user-1", "Hello!", context)) {
 ## Key Features (v0.5.0)
 
 - **Persistent sessions**: `JsonCheckpointer` survives process restarts
-- **Streaming pipeline**: `processMessageStream()` token-level async generator
+- **Scoped long-term memory**: per-session/agent files with a copy-only legacy migration
+- **Streaming pipeline**: `processMessageStream()` token-level async generator with abort support and typed stream errors
 - **Emotion model**: 7-state emotional system with intensity tracking
 - **Affection decay**: Gradual affection loss after 7 days of inactivity
 - **Multi-character relationships**: Each character gets independent state
@@ -104,12 +132,16 @@ Full API docs: [API_REFERENCE.md](API_REFERENCE.md)
 
 ### Error boundaries
 
-Provider and backup-model failures are logged and converted to a neutral
-generation fallback. Memory and post-processing failures do not discard an
-already generated reply; the stream and non-stream pipelines record the failed
-stage and continue with the available result. Configuration and provider
-construction errors from `loadConfig()` or `createAIProvider()` remain
-explicit errors for the caller to handle.
+A provider or backup-model failure before any token is emitted becomes a neutral
+generation fallback. After `processMessageStream()` has emitted text, a provider
+failure throws `PipelineStreamError` with `code: "provider_error"` and the
+received `partialReply`; the partial turn is not saved. Aborting the signal
+throws the abort reason and also leaves the turn unsaved. If the accumulated
+streamed text fails the output check, the stream throws with
+`code: "output_blocked"` and a `safeReply`, and the blocked chunk is never
+emitted. Memory and post-processing failures do not discard an already generated
+reply. Configuration and provider construction errors from `loadConfig()` or
+`createAIProvider()` remain explicit errors.
 
 ## License
 

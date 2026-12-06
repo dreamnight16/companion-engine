@@ -25,6 +25,7 @@ import {
   createAIProvider,
   loadConfig,
   loadProfile,
+  PipelineStreamError,
   processMessage,
   processMessageStream,
 } from "@sixtdreamnight/companion-engine";
@@ -40,11 +41,36 @@ const context = { model, config, profile };
 const reply = await processMessage("user-1", "你好！", context);
 console.log(reply);
 
-// 串流管道（逐 token 輸出）
-for await (const chunk of processMessageStream("user-1", "你好！", context)) {
-  process.stdout.write(chunk);
+// 串流管道（逐 token 輸出，可取消）
+const controller = new AbortController();
+try {
+  for await (const chunk of processMessageStream("user-1", "你好！", context, {
+    signal: controller.signal,
+  })) {
+    process.stdout.write(chunk);
+  }
+} catch (err) {
+  if (err instanceof PipelineStreamError) {
+    console.error(err.code, err.partialReply);
+  } else {
+    throw err;
+  }
 }
 ```
+
+## 記憶作用域
+
+長期記憶按作用域存放在資料根目錄下：
+
+```
+data/memory/<scope>/long-term-memory.json
+data/memory/<scope>/learned-interests.json
+```
+
+呼叫 `loadLongTerm`、`updateFact`、`buildMemoryContext` 等長期記憶函式時，
+把穩定的會話或角色 id 作為第一個參數傳入；空作用域會直接報錯。舊版的全域
+檔案可以用 `migrateLegacyMemory(scope)` 複製到一個作用域，遷移只複製、不刪除
+舊檔案，已有資料的作用域不會被覆寫。
 
 ## API 概覽
 
@@ -55,7 +81,7 @@ for await (const chunk of processMessageStream("user-1", "你好！", context)) 
 | **Personality** | 角色引擎 — 心情、話題建議、情感支援、會話管理 |
 | **Emotion** | 狀態化情緒模型 — 7 種情緒 + 機率轉移 |
 | **Relationship** | 好感度系統、關係階段、告白/分手、好感衰減、多角色支援 |
-| **Memory** | 短期/長期記憶、摘要、遺忘曲線、語義檢索 |
+| **Memory** | 短期記憶與按作用域隔離的長期記憶、摘要、遺忘曲線、語義檢索 |
 | **Safety** | 預設 Regex 安全檢查，可選注入 LLM/組合檢查器，角色設定審核 |
 | **Scheduler** | 基於 cron 的背景任務排程 |
 | **Search** | 網頁搜尋及聊天歷史搜尋 |
@@ -68,7 +94,8 @@ for await (const chunk of processMessageStream("user-1", "你好！", context)) 
 ## 核心特性 (v0.5.0)
 
 - **持久化會話**: `JsonCheckpointer` 處理程序重啟不丟失
-- **串流管道**: `processMessageStream()` token 級非同步生成器
+- **長期記憶隔離**: 每個會話/角色獨立檔案，舊全域資料可複製遷移
+- **串流管道**: `processMessageStream()` token 級非同步生成器，支援取消與型別化錯誤
 - **情緒模型**: 7 狀態情緒系統 + 強度追蹤
 - **好感衰減**: 7 天未互動後每天 -1 好感度
 - **多角色關係**: 每個角色獨立關係狀態
@@ -91,10 +118,13 @@ for await (const chunk of processMessageStream("user-1", "你好！", context)) 
 
 ### 錯誤邊界
 
-模型和備用模型呼叫失敗時會記錄日誌，並返回中性的生成降級文字。記憶或
-後處理失敗不會丟棄已生成的回覆；兩種管道都會記錄失敗階段並繼續返回可用
-結果。`loadConfig()` 或 `createAIProvider()` 的設定和 provider 建立錯誤仍會
-作為明確例外交給呼叫方處理。
+模型或備用模型在尚未輸出任何 token 時失敗，會返回中性的生成降級文字；
+`processMessageStream()` 已經開始輸出後，模型失敗會拋出 `PipelineStreamError`，
+其中 `code` 為 `"provider_error"`，`partialReply` 是已收到的部分內容，這一輪不會
+寫入歷史。取消 signal 會拋出取消原因，同樣不儲存這一輪。累計輸出未通過安全
+檢查時，串流會以 `code: "output_blocked"` 和 `safeReply` 拋出，被攔截的那段文字
+不會輸出。記憶或後處理失敗不會丟棄已生成的回覆。`loadConfig()` 或
+`createAIProvider()` 的設定和 provider 建立錯誤仍會作為明確例外交給呼叫方處理。
 
 ## 授權條款
 
