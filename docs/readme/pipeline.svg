@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="360" viewBox="0 0 1060 360" role="img" aria-labelledby="title desc">
+  <title id="title">companion-engine message pipeline</title>
+  <desc id="desc">A message passes through preProcess, scoped memory, context assembly, provider streaming with abort support, per-chunk output checks, and postProcess.</desc>
+  <rect width="1060" height="360" fill="#fbfbfa"/>
+  <text x="25" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#1f2a2a">processMessage / processMessageStream</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g>
+      <rect x="25" y="70" width="150" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="100" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">preProcess</text>
+      <text x="100" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">profile · emotion</text>
+      <text x="100" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">relationship</text>
+    </g>
+    <g>
+      <rect x="195" y="70" width="150" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="270" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">memory</text>
+      <text x="270" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">short-term history</text>
+      <text x="270" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">scoped long-term facts</text>
+    </g>
+    <g>
+      <rect x="365" y="70" width="150" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="440" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">context</text>
+      <text x="440" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">system prompt</text>
+      <text x="440" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">facts · recent turns</text>
+    </g>
+    <g>
+      <rect x="535" y="70" width="150" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="610" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">streamText</text>
+      <text x="610" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">provider deltas</text>
+      <text x="610" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">AbortSignal</text>
+    </g>
+    <g>
+      <rect x="705" y="70" width="150" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="780" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">checkOutput</text>
+      <text x="780" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">each candidate chunk</text>
+      <text x="780" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">blocked text is not yielded</text>
+    </g>
+    <g>
+      <rect x="875" y="70" width="160" height="92" rx="4" fill="#ffffff" stroke="#2f6f6a" stroke-width="1.5"/>
+      <text x="955" y="98" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2a2a">postProcess</text>
+      <text x="955" y="121" text-anchor="middle" font-size="11" fill="#4a5a58">save turn</text>
+      <text x="955" y="137" text-anchor="middle" font-size="11" fill="#4a5a58">update memory</text>
+    </g>
+    <g stroke="#2f6f6a" stroke-width="1.5" fill="#2f6f6a">
+      <path d="M175 116 H195"/><path d="M345 116 H365"/><path d="M515 116 H535"/><path d="M685 116 H705"/><path d="M855 116 H875"/>
+      <path d="M183 116 l-8 -4 v8 z"/><path d="M353 116 l-8 -4 v8 z"/><path d="M523 116 l-8 -4 v8 z"/><path d="M693 116 l-8 -4 v8 z"/><path d="M863 116 l-8 -4 v8 z"/>
+    </g>
+    <text x="270" y="190" text-anchor="middle" font-size="11" fill="#2f6f6a" font-family="Consolas, monospace">data/memory/&lt;scope&gt;/</text>
+    <text x="610" y="190" text-anchor="middle" font-size="11" fill="#4a5a58">cancel → no turn saved</text>
+    <text x="780" y="190" text-anchor="middle" font-size="11" fill="#4a5a58">blocked → PipelineStreamError</text>
+    <line x1="25" y1="218" x2="1035" y2="218" stroke="#d8dedc" stroke-width="1"/>
+    <text x="25" y="246" font-size="12" font-weight="600" fill="#1f2a2a">Failure boundaries</text>
+    <text x="25" y="272" font-size="12" fill="#3f4f4d">Before the first token: a provider failure yields the fallback reply and the pipeline continues.</text>
+    <text x="25" y="294" font-size="12" fill="#3f4f4d">After a token: the error is thrown as PipelineStreamError(provider_error, partialReply); the turn is not saved.</text>
+    <text x="25" y="316" font-size="12" fill="#3f4f4d">Abort: the abort reason is thrown and the turn is not saved. Blocked output: safeReply is provided; the blocked chunk is never yielded.</text>
+  </g>
+</svg>

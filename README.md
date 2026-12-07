@@ -10,6 +10,10 @@ Powers [Yumema](https://github.com/dreamnight16/Yumema).
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![TypeScript](https://img.shields.io/badge/%3C/%3E-TypeScript-3178C6.svg)](https://www.typescriptlang.org/)
 
+![Companion engine message pipeline](docs/readme/pipeline.svg)
+
+*Message pipeline. Long-term memory is scoped under data/memory/<scope>/; streaming checks each candidate chunk and keeps failure boundaries explicit.*
+
 ---
 
 ## Installation

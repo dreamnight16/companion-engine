@@ -10,6 +10,10 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![TypeScript](https://img.shields.io/badge/%3C/%3E-TypeScript-3178C6.svg)](https://www.typescriptlang.org/)
 
+![对话伴侣引擎消息管道](docs/readme/pipeline.svg)
+
+*消息管道。长期记忆按 data/memory/<scope>/ 作用域存放；流式输出逐块检查，并保留明确的失败边界。*
+
 ---
 
 ## 安装

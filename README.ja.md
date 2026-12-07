@@ -10,6 +10,10 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![TypeScript](https://img.shields.io/badge/%3C/%3E-TypeScript-3178C6.svg)](https://www.typescriptlang.org/)
 
+![会話コンパニオンエンジンのメッセージパイプライン](docs/readme/pipeline.svg)
+
+*メッセージパイプライン。長期記憶は data/memory/<scope>/ 配下のスコープに保存され、ストリーミングはチャンクごとに検査され、失敗境界が明示されます。*
+
 ---
 
 ## インストール
