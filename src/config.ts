@@ -156,7 +156,7 @@ export async function initDataRoot(path: string): Promise<void> {
     return;
   }
   _dataRoot = path;
-  await loadEnvFile(path);
+  await loadEnvFile();
 }
 
 export function getDataRoot(): string {
@@ -173,9 +173,9 @@ const VALID_PROVIDERS = ["anthropic", "openai", "openai-compatible", "ollama"] a
  * 生产环境应考虑使用 electron.safeStorage 加密存储敏感值（如 API key），
  * 并在运行时解密后注入，而非将其放在 .env / process.env 中。
  */
-async function loadEnvFile(dataRoot: string): Promise<void> {
+async function loadEnvFile(): Promise<void> {
   const storage = getStorage();
-  const envPath = dataPath(dataRoot, ".env");
+  const envPath = dataPath(".env");
   if (!(await storage.exists(envPath))) return;
   try {
     const content = await storage.read(envPath);
@@ -201,7 +201,7 @@ async function loadEnvFile(dataRoot: string): Promise<void> {
 
 /** Re-read .env from current data root — picks up runtime config changes */
 export async function reloadEnv(): Promise<void> {
-  await loadEnvFile(getDataRoot());
+  await loadEnvFile();
 }
 
 /** Write env values to .env in data root */
@@ -212,7 +212,7 @@ export async function writeEnvFile(partial: {
   contentFilter?: AppConfig["contentFilter"];
 }): Promise<void> {
   const storage = getStorage();
-  const envPath = dataPath(getDataRoot(), ".env");
+  const envPath = dataPath(".env");
   let content = "";
   if (await storage.exists(envPath)) {
     content = await storage.read(envPath);
@@ -333,7 +333,7 @@ async function loadEnvConfig(): Promise<{ ai: AIConfig; qq: QQConfig; wechat: We
 /** 从 data/profile.json 加载女友角色卡 */
 export async function loadProfile(): Promise<Profile | null> {
   const storage = getStorage();
-  const profilePath = dataPath(getDataRoot(), "data", "profile.json");
+  const profilePath = dataPath("data", "profile.json");
   if (!(await storage.exists(profilePath))) {
     logger.warn("未找到 data/profile.json，请先运行 npm run setup");
     return null;

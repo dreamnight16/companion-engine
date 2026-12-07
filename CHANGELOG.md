@@ -18,12 +18,16 @@
   `partialReply` 或 `safeReply`。
 
 ### Fixed
+- 数据根不再被重复拼接：loadProfile、loadEnvFile/writeEnvFile 在绝对
+  dataRoot（Electron userData）下读写的仍是 data/profile.json 与 .env，
+  不再生成 <root>/<root>/... 路径。
 - 流式输出在累计文本触发安全检查时立即停止，被拦截的块不会发送。
 - Provider 在输出中途失败时不再把降级文本拼进回复。
 - 反馈、遗忘曲线和长期记忆消费者全部按用户/会话作用域读写。
 
 ### Tests
-- 新增 `tests/memory-scope.test.ts`（6 项）与 `tests/pipeline-stream.test.ts`（5 项）。
+- 新增 `tests/memory-scope.test.ts`（6 项）、`tests/pipeline-stream.test.ts`（5 项）
+  与 `tests/config-root.test.ts`（2 项）。
   完整套件仍有 `tests/feedback.test.ts` 的 5 秒超时，该失败在改动前的 HEAD
   上可复现，本版本未修改该测试。
 
