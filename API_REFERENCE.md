@@ -1,4 +1,4 @@
-# API Reference — @sixtdreamnight/companion-engine v0.5.0
+# API Reference — @sixtdreamnight/companion-engine v0.5.1
 
 ## Pipeline
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.5.0)
+## 0.5.1 (2026-12-07)
 
 ### Breaking Changes
 - 长期记忆 API 增加必填 `scope` 参数：`loadLongTerm`, `updateFact`, `deleteFact`,
