@@ -92,7 +92,7 @@ data/memory/<scope>/learned-interests.json
 | **MBTI** | 会話ベースの MBTI 推論 |
 | **Card Import** | SillyTavern V1/V2/V3 + Character.AI キャラクターカードインポート |
 
-## 主要機能 (v0.5.0)
+## 主要機能（ソースツリー）
 
 - **永続セッション**: `JsonCheckpointer` プロセス再起動後も保持
 - **長期記憶の分離**: セッション/エージェントごとのファイルと、コピーのみの旧データ移行
@@ -105,6 +105,32 @@ data/memory/<scope>/learned-interests.json
 - **LLM 安全チェッカー**: オプションの LLM ベース安全レイヤー
 - **MBTI 推論**: 会話からの性格タイプ検出
 - **C.AI インポート**: Character.AI エクスポート形式対応
+
+## インストール
+
+npm レジストリの `0.5.0`（2026-05-23）は TypeScript ソースのみでビルド成果物を含まず、Node から直接インポートできません。このソースツリーのストリーミングとスコープ付きメモリもそのリリースには含まれていません。新しいバージョンが公開されるまではソースからビルドしてください。
+
+```bash
+git clone https://github.com/dreamnight16/companion-engine
+cd companion-engine
+npm ci
+npm run build
+```
+
+次にローカルのチェックアウトを使用侧プロジェクトへインストールします。
+
+```bash
+cd your-app
+npm install ../companion-engine
+```
+
+`npm pack` はビルドを実行してから `dist/` を含む tarball を作ります。`npm install <path>` でチェックアウトをリンクする場合も `npm run build` が必要です。
+
+## 設定とシークレット
+
+設定はデータルートの `.env` から読み込みます。対応する変数の一覧は [`.env.example`](./.env.example) を参照し、`.env` にコピーして編集してください。
+
+> **セキュリティ上の注意：** `writeEnvFile()` は AI API キーなどのシークレットを平文で `.env` に保存します。ファイルシステムや `process.env` にアクセスできるプロセスや Electron 拡張機能は読み取れます。本番環境では OS のキーチェーン暗号化を優先してください（`src/config.ts` の `protectSecret`/`revealSecret` は `electron.safeStorage` を自動で使用します）。機密値を `.env` に長期間置かないでください。
 
 ## ピア依存関係
 

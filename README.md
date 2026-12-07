@@ -14,9 +14,23 @@ Powers [Yumema](https://github.com/dreamnight16/Yumema).
 
 ## Installation
 
+The npm registry copy of `0.5.0` (2026-05-23) contains TypeScript sources without a build output and cannot be imported by Node. This source tree adds streaming and scoped memory that are not in that release. Install from source until a new version is published:
+
 ```bash
-npm install @sixtdreamnight/companion-engine
+git clone https://github.com/dreamnight16/companion-engine
+cd companion-engine
+npm ci
+npm run build
 ```
+
+Then install the checkout into the consuming project:
+
+```bash
+cd your-app
+npm install ../companion-engine
+```
+
+`npm pack` now runs the build first and the tarball ships `dist/`; `npm run build` is still required when linking a checkout with `npm install <path>`.
 
 ## Quick Start
 
@@ -92,7 +106,7 @@ legacy files, and an existing scope is not overwritten.
 | **MBTI** | Conversation-based MBTI inference |
 | **Card Import** | SillyTavern V1/V2/V3 + Character.AI character card import |
 
-## Key Features (v0.5.0)
+## Key Features (source tree)
 
 - **Persistent sessions**: `JsonCheckpointer` survives process restarts
 - **Scoped long-term memory**: per-session/agent files with a copy-only legacy migration

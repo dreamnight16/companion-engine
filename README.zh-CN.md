@@ -91,7 +91,7 @@ data/memory/<scope>/learned-interests.json
 | **MBTI** | 对话式 MBTI 推断 |
 | **Card Import** | SillyTavern V1/V2/V3 + Character.AI 角色卡导入 |
 
-## 核心特性 (v0.5.0)
+## 核心特性（源码树）
 
 - **持久化会话**: `JsonCheckpointer` 进程重启不丢失
 - **长期记忆隔离**: 每个会话/角色独立文件，旧全局数据可复制迁移
@@ -104,6 +104,32 @@ data/memory/<scope>/learned-interests.json
 - **模型安全检查器**: 可选的模型辅助安全检查
 - **MBTI 推断**: 基于对话推断性格类型
 - **C.AI 导入**: Character.AI 导出格式支持
+
+## 安装说明
+
+npm 上的 `0.5.0`（2026-05-23）只包含 TypeScript 源码，没有构建产物，Node 无法直接导入。本源码树新增的流式管道与按会话隔离的记忆也不在该版本中。在新版本发布前，请从源码构建：
+
+```bash
+git clone https://github.com/dreamnight16/companion-engine
+cd companion-engine
+npm ci
+npm run build
+```
+
+再把本地 checkout 安装到使用方项目：
+
+```bash
+cd your-app
+npm install ../companion-engine
+```
+
+`npm pack` 会先执行构建，打包内容包含 `dist/`；用 `npm install <path>` 链接 checkout 时仍需先运行 `npm run build`。
+
+## 配置与密钥
+
+配置从数据根目录的 `.env` 读取。支持的完整变量列表见 [`.env.example`](./.env.example)，复制为 `.env` 后修改。
+
+> **安全提示：** `writeEnvFile()` 会把 AI API Key 及其他密钥以明文写入 `.env`。任何拥有文件系统或 `process.env` 权限的进程、Electron 扩展都能读取。生产环境优先使用操作系统钥匙串加密（`src/config.ts` 的 `protectSecret`/`revealSecret` 会自动使用 `electron.safeStorage`），不要把敏感值长期放在 `.env`。
 
 ## 对等依赖
 
