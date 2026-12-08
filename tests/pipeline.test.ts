@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-// ---- Pipeline session management ----
-
 import { cleanupSessions } from "../src/pipeline.js";
 
 describe("cleanupSessions", () => {
@@ -16,8 +14,6 @@ describe("cleanupSessions", () => {
     expect(() => cleanupSessions()).not.toThrow();
   });
 });
-
-// ---- Search ----
 
 import { needsSearch, extractSearchQuery } from "../src/search.js";
 

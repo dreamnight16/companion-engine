@@ -15,8 +15,6 @@ import { splitForChat } from "./split.js";
 import { checkOutput, fallbackRefusal } from "./safety.js";
 import { preProcessStage } from "./stages/preprocess.js";
 
-// ---- 速率限制 ----
-
 const _msgTimestamps = new Map<string, number>();
 const MIN_MSG_INTERVAL_MS = 500;
 

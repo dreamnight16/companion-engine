@@ -29,8 +29,6 @@ export interface KVStore {
   delete(key: string): Promise<void>;
 }
 
-// ---- Node.js 实现 ----
-
 export class NodeStorage implements StorageAdapter {
   async read(path: string): Promise<string> {
     return readFile(path, "utf-8");
@@ -76,8 +74,6 @@ export class NodeStorage implements StorageAdapter {
     await rename(tmp, path);
   }
 }
-
-// ---- 内存实现（测试用） ----
 
 export class MemoryStorage implements StorageAdapter {
   private store = new Map<string, string>();

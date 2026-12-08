@@ -15,8 +15,6 @@ import { Mutex, withLock, getOrCreateMutex } from "./mutex.js";
 
 const _relMutexes = new Map<string, Mutex>();
 
-// ---- 类型 ----
-
 export interface RelationshipState {
   mode: RelationshipMode;
   stage: RelationshipStage;
@@ -48,8 +46,6 @@ export interface ConfessionRecord {
   stage: RelationshipStage;
 }
 
-// ---- 常量 ----
-
 function relationshipPath(characterId?: string): string {
   if (characterId) {
     const safeId = sanitizePathId(characterId);
@@ -78,8 +74,6 @@ export const STAGE_LABELS: Record<RelationshipStage, string> = {
   crush:        "暧昧中",
   lover:        "恋人",
 };
-
-// ---- 状态管理 ----
 
 /** 创建初始关系状态 */
 export function createRelationshipState(mode: RelationshipMode): RelationshipState {
@@ -155,8 +149,6 @@ export function applyAffectionDecay(state: RelationshipState): RelationshipState
   return state;
 }
 
-// ---- 好感度 ----
-
 /**
  * 根据用户消息质量计算好感度变化
  * 返回增减值，由 pipeline 调用
@@ -227,8 +219,6 @@ function getNextStage(current: RelationshipStage): RelationshipStage | null {
   return idx < order.length - 1 ? order[idx + 1] : null;
 }
 
-// ---- 告白 ----
-
 export interface ConfessionResult {
   success: boolean;
   message: string;
@@ -285,8 +275,6 @@ export async function handleConfession(state: RelationshipState): Promise<Confes
   await saveRelationshipState(state);
   return { success: false, message };
 }
-
-// ---- 分手 ----
 
 /** 越线行为关键词 */
 const BOUNDARY_VIOLATIONS = [
@@ -378,8 +366,6 @@ export async function stayFriends(state: RelationshipState): Promise<void> {
   await saveRelationshipState(state);
   logger.info("分手后选择继续做朋友");
 }
-
-// ---- 阶段提示词注入 ----
 
 /**
  * 根据当前关系阶段，返回应注入到系统提示词的行为指引

@@ -73,8 +73,6 @@ export async function preProcessStage(input: PreProcessInput): Promise<PreProces
   return { earlyReturn: null, searchResults, relState };
 }
 
-// ---- 关系状态机（从 pipeline.ts 提取） ----
-
 async function handleRelationshipFlow(
   userMessage: string,
   profile: Profile,

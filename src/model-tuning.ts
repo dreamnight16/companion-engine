@@ -11,8 +11,6 @@ import type { SessionState } from "./girlfriend.js";
 import type { LearnedInterest } from "./memory.js";
 import { pickRandom } from "./utils.js";
 
-// ---- Author's Note ----
-
 /**
  * 根据会话状态生成 Author's Note。
  * 这是系统中优先级最高的指令——直接放在最后一条用户消息之前。
@@ -48,8 +46,6 @@ export function buildAuthorsNote(
   if (notes.length === 0) return null;
   return `[Author's Note — 最高优先级]\n${notes.join("\n")}`;
 }
-
-// ---- Chat Examples 生成 ----
 
 /**
  * 从角色 Profile 生成 Few-shot 示例对话。
@@ -101,8 +97,6 @@ export function generateChatExamples(
   return examples.slice(0, strategy.chatExampleCount);
 }
 
-// ---- 模型参数合并 ----
-
 /**
  * 将用户 AI 配置与模型策略合并，产出最终采样参数。
  * 用户显式设置的参数优先，未设置时使用 ModelStrategy 预设。
@@ -123,8 +117,6 @@ export function applyModelStrategy(
     frequencyPenalty: strategy.frequencyPenalty,
   };
 }
-
-// ---- 系统提示词模型格式化 ----
 
 /**
  * 根据模型策略格式化系统提示词。
@@ -154,8 +146,6 @@ export function formatSystemPromptForModel(
       return content;
   }
 }
-
-// ---- 示例对话格式化 ----
 
 /**
  * 将 chat examples 格式化为系统提示词中的示例对话块。

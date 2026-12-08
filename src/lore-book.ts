@@ -8,8 +8,6 @@
 
 import { logger } from "./utils.js";
 
-// ---- 类型定义 ----
-
 export interface LoreBookEntry {
   /** 条目标识 */
   key: string;
@@ -50,8 +48,6 @@ export interface LoreBook {
   };
 }
 
-// ---- 默认值 ----
-
 function defaultEntry(overrides?: Partial<LoreBookEntry>): LoreBookEntry {
   return {
     key: "",
@@ -68,8 +64,6 @@ function defaultEntry(overrides?: Partial<LoreBookEntry>): LoreBookEntry {
     ...overrides,
   };
 }
-
-// ---- LoreBook 管理器 ----
 
 export class LoreBookManager {
   private book: LoreBook;
@@ -213,8 +207,6 @@ export class LoreBookManager {
     return lines.join("\n");
   }
 }
-
-// ---- SillyTavern 导入 ----
 
 export interface STLoreBookEntry {
   key?: string;

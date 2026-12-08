@@ -12,8 +12,6 @@ import type { Profile, CustomStyle, UserGender, RelationshipType } from "./confi
 import { getDateInTimezone, pickRandom } from "./utils.js";
 import { buildSemanticHints } from "./semantic.js";
 
-// ---- 节日数据 ----
-
 interface Holiday {
   name: string;
   date: string;
@@ -37,8 +35,6 @@ const HOLIDAYS: Holiday[] = [
   { name: "圣诞节", date: "12/25", hintDays: 3 },
 ];
 
-// ---- 类型 ----
-
 export interface MemoryContext {
   highConfidence: string[];
   mediumConfidence: string[];
@@ -58,8 +54,6 @@ export interface SessionState {
   consecutiveShortReplies: number;
   userEngaged: boolean;
 }
-
-// ---- 代词工具 ----
 
 /** 获取用户第三人称代词 */
 function userPronoun(gender: UserGender): string {
@@ -84,8 +78,6 @@ function partnerLabel(type: RelationshipType): string {
 function roleWord(type: RelationshipType): string {
   return type === "boyfriend" ? "男友" : "女友";
 }
-
-// ---- 时间上下文 ----
 
 function monthDayToDayOfYear(month: number, day: number): number {
   const daysInMonth = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -168,8 +160,6 @@ export function buildSensoryContext(tz: string): string {
   return parts.join("，") + "。";
 }
 
-// ---- 心情模拟 ----
-
 export function getTodayMood(): string {
   const now = new Date();
   const hour = now.getHours();
@@ -186,8 +176,6 @@ export function getTodayMood(): string {
 
   return pickRandom(["挺好的", "还不错，日常状态"]);
 }
-
-// ---- 格式化工具 ----
 
 function formatHobbies(hobbies: string[]): string {
   if (hobbies.length <= 2) return hobbies.join("、");
@@ -211,8 +199,6 @@ function formatOpinions(opinions: Record<string, string>): string {
     .map(([_key, value]) => `- ${value}`)
     .join("\n");
 }
-
-// ---- 主提示词构建 ----
 
 /**
  * 构建角色系统提示词
@@ -403,8 +389,6 @@ export function buildSystemPrompt(
   return parts.join("\n");
 }
 
-// ---- 冷场检测 ----
-
 /**
  * 检测对话是否开始变冷
  * 返回 true 表示用户可能没话题或聊得勉强
@@ -469,8 +453,6 @@ export function suggestTopic(
   return pickRandom(options);
 }
 
-// ---- 情绪支持 ----
-
 export function buildEmotionalSupportHint(userNickname: string): string {
   return `\n\n${userNickname}现在好像心情不太好。先倾听和接纳${userNickname}的情绪，不要急着给建议。让${userNickname}感到被理解。如果需要的话，帮${userNickname}梳理一下困扰的事情。`;
 }
@@ -493,8 +475,6 @@ export function detectSadness(msg: string): "normal" | "sad" | "crisis" {
   for (const kw of sadKeywords) if (msg.includes(kw)) return "sad";
   return "normal";
 }
-
-// ---- 会话管理 ----
 
 /** 创建新的会话状态 */
 export function createSession(): SessionState {

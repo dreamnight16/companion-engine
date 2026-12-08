@@ -14,8 +14,6 @@ export interface EmbeddingProvider {
   readonly dimensions: number;
 }
 
-// ---- TF-IDF 实现（默认，零依赖） ----
-
 interface TfIdfEntry {
   idf: number;
   tfByDoc: Map<number, number>;
@@ -93,8 +91,6 @@ export class TfIdfEmbeddingProvider implements EmbeddingProvider {
     const denom = Math.sqrt(normA) * Math.sqrt(normB);
     return denom > 0 ? dot / denom : 0;
   }
-
-  // ---- 公开的工具函数 ----
 
   /** 分词：中文按字符切分 + bigram，英文按空格 */
   static tokenize(text: string): string[] {

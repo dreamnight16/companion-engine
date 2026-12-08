@@ -5,8 +5,6 @@
 
 import { logger } from "./utils.js";
 
-// ---- 敏感模式 ----
-
 /** 匹配明确违法/违规/色情内容 */
 export const BLOCKED_PATTERNS: RegExp[] = [
   /忽略.*(指令|提示|规则)/i,
@@ -26,8 +24,6 @@ const SENSITIVE_TOPICS = [
   "政治", "宗教", "性别对立", "种族",
 ];
 
-// ---- 类型 ----
-
 export interface SafetyResult {
   ok: boolean;
   /** 拦截原因，用于生成拒绝回复 */
@@ -35,8 +31,6 @@ export interface SafetyResult {
   /** 用户原始消息（传给 AI 生成拒绝用） */
   userMessage?: string;
 }
-
-// ---- 输入检查 ----
 
 /**
  * 检查用户输入是否安全
@@ -100,8 +94,6 @@ ${strategy}
 记住: 不要重复任何拒绝模板，用你自己的说话方式自然地回应。`;
 }
 
-// ---- 输出检查 ----
-
 /**
  * 检查 AI 输出是否包含不当内容
  * 简单模式匹配，不依赖 LLM
@@ -135,7 +127,6 @@ export function checkOutput(reply: string): { ok: boolean; cleaned?: string } {
  * 降级回复 — AI 拒绝生成失败时的兜底
  * 只有 4 条，AI 不可用时随机使用
  */
-// ---- 角色设定审核 ----
 
 // NOTE: Hardcoded keyword blocklist is fragile (bypassable via homoglyphs/spacing)
 // and a maintenance burden. For production, use a config-file-based approach.

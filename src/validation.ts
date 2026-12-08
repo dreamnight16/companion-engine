@@ -7,8 +7,6 @@
 
 import { z } from "zod";
 
-// ---- Profile Schema ----
-
 export const CustomStyleSchema = z.object({
   emoticons: z.string().optional(),
   verbal_tics: z.array(z.string()).optional(),
@@ -42,8 +40,6 @@ export const ProfileSchema = z.object({
 
 export type ValidatedProfile = z.infer<typeof ProfileSchema>;
 
-// ---- AppConfig Schema ----
-
 export const AIConfigSchema = z.object({
   provider: z.enum(["anthropic", "openai", "openai-compatible", "ollama"]),
   model: z.string().min(1),
@@ -69,8 +65,6 @@ export const AppConfigSchema = z.object({
 });
 
 export type ValidatedAppConfig = z.infer<typeof AppConfigSchema>;
-
-// ---- 校验函数 ----
 
 export function validateProfileSchema(data: unknown): {
   success: true; profile: ValidatedProfile

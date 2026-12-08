@@ -11,8 +11,6 @@ import { Mutex, withLock } from "./mutex.js";
 
 const _emotionMutex = new Mutex();
 
-// ---- 类型 ----
-
 export type Emotion = "happy" | "neutral" | "sad" | "anxious" | "excited" | "tired" | "caring";
 
 export interface EmotionState {
@@ -21,8 +19,6 @@ export interface EmotionState {
   previous: Emotion;
   updatedAt: string;       // ISO timestamp
 }
-
-// ---- 情绪标签到风格映射 ----
 
 const EMOTION_DESCRIPTIONS: Record<Emotion, string> = {
   happy:    "心情不错，回复比较活泼轻快",
@@ -176,8 +172,6 @@ function _detectEmotionTriggers(msg: string): Emotion[] {
 
   return triggers;
 }
-
-// ---- 持久化 ----
 
 function emotionPath(): string {
   return [getDataRoot(), "data", "emotion-state.json"].join("/").replace(/\/+/g, "/");

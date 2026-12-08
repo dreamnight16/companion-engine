@@ -28,8 +28,6 @@ export interface ModelStrategy {
   maxContextTokens: number;
 }
 
-// ---- Provider Presets ----
-
 /** Claude 3.5/4 — XML narrative style, strong instruction following */
 export const CLAUDE_STRATEGY: ModelStrategy = {
   provider: "anthropic",

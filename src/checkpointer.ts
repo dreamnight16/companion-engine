@@ -22,8 +22,6 @@ export interface Checkpointer<T = unknown> {
   list(): Promise<string[]>;
 }
 
-// ---- JSON 文件实现（默认） ----
-
 export class JsonCheckpointer<T = unknown> implements Checkpointer<T> {
   private dir: string;
 
@@ -72,8 +70,6 @@ export class JsonCheckpointer<T = unknown> implements Checkpointer<T> {
       .map((f) => f.replace(/\.json$/, ""));
   }
 }
-
-// ---- 内存实现（测试用） ----
 
 export class MemoryCheckpointer<T = unknown> implements Checkpointer<T> {
   private store = new Map<string, T>();

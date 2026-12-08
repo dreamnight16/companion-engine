@@ -28,8 +28,6 @@ async function getSafeStorage() {
   return _safeStorage;
 }
 
-// ---- 类型定义 ----
-
 /** 用户的性别 */
 export type UserGender = "male" | "female" | "other";
 
@@ -130,8 +128,6 @@ export interface AppConfig {
 const __dirname_pattern = "/src";
 
 let _dataRoot: string | null = null;
-
-// ---- 平台适配器注入 ----
 
 let _storage: StorageAdapter = new NodeStorage();
 let _kvstore: KVStore | null = null;
@@ -267,8 +263,6 @@ const DEFAULTS: Partial<AppConfig> = {
   contentFilter: "strict",
   topicSelfCheck: false,
 };
-
-// ---- 加载函数 ----
 
 /** Validate provider string against allowed values */
 function validateProvider(raw: string | undefined, fallback: AIConfig["provider"]): AIConfig["provider"] {

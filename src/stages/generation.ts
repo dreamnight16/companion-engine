@@ -27,8 +27,6 @@ export interface GenerationOutput {
   reply: string;
 }
 
-// ---- AI 提供商工厂 ----
-
 export async function createAIProvider(config: AppConfig["ai"]): Promise<LanguageModel> {
   const { provider, model, baseUrl } = config;
   const apiKey = await revealSecret(config.apiKey);

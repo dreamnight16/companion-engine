@@ -16,8 +16,6 @@ const _ltmMutexes = new Map<string, Mutex>();
 const _learnedMutexes = new Map<string, Mutex>();
 const _convMutexes = new Map<string, Mutex>();
 
-// ---- 类型 ----
-
 export interface ConversationTurn {
   role: "user" | "assistant";
   content: string;
@@ -47,8 +45,6 @@ export interface MemoryContext {
   highConfidence: string[];
   mediumConfidence: string[];
 }
-
-// ---- 路径工具 ----
 
 function convDir() { return [getDataRoot(), "data", "conversations"].join("/").replace(/\/+/g, "/"); }
 
@@ -167,8 +163,6 @@ export async function buildMessageHistory(
   }));
 }
 
-// ---- 对话摘要 ----
-
 function summaryPath(userId: string) {
   const safeId = sanitizePathId(userId);
   return [convDir(), `${safeId}.summary.json`].join("/").replace(/\/+/g, "/");
@@ -194,8 +188,6 @@ export async function saveSummary(userId: string, summary: string): Promise<void
     JSON.stringify({ summary, updatedAt: new Date().toISOString() }, null, 2),
   );
 }
-
-// ---- 长期记忆 ----
 
 /** 加载某个 scope 的长期记忆 */
 export async function loadLongTerm(scope: string): Promise<LongTermMemory> {
@@ -366,8 +358,6 @@ export async function scoreMemoryFacts(scope: string, query: string, topN = 5): 
   });
 }
 
-// ---- 评分辅助函数 ----
-
 function topicRelevance(fact: Fact, query: string): number {
   const queryTokens = tokenize(query.toLowerCase());
   const factText = `${fact.topic} ${fact.content}`.toLowerCase();
@@ -405,8 +395,6 @@ function expRecencyDecay(lastTimestamp: string, now: number): number {
   const lambda = 0.05;
   return Math.exp(-lambda * daysAgo);
 }
-
-// ---- 重要性调整（反馈闭环） ----
 
 export async function deleteFact(scope: string, topic: string): Promise<void> {
   const safeScope = normalizeMemoryScope(scope);
@@ -488,8 +476,6 @@ ${conversationText}
   }
 }
 
-// ---- 旧数据迁移 ----
-
 export interface MemoryMigrationResult {
   migrated: boolean;
   reason?: "no-legacy-data" | "target-exists" | "legacy-unreadable";
@@ -556,8 +542,6 @@ export async function migrateLegacyMemory(scope: string): Promise<MemoryMigratio
     sourcePreserved: true,
   };
 }
-
-// ---- 渐进式学习 ----
 
 export interface LearnedInterest {
   topic: string;

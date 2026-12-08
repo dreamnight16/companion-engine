@@ -205,8 +205,6 @@ export function getDateInTimezone(tz: string): Date {
 /** GUI 用户的固定 ID */
 export const GUI_USER_ID = "gui-user";
 
-// ---- Pipeline 统计 (Part 8.2) ----
-
 interface PipelineStats {
   totalMessages: number;
   totalApiCalls: number;

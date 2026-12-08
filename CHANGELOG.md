@@ -6,6 +6,9 @@
 - 构建后校验 `dist/index.js` 可被 Node 导入，并断言 `npm pack --dry-run` 产物包含
   `dist/index.js`。0.5.0 的 npm 包只有源码、没有构建产物的回归从此由 CI 拦截。
 
+### Internal
+- 删除源码中的装饰性分节注释与多余空行；导出与行为不变。
+
 ## 0.5.1 (2026-12-07)
 
 ### Breaking Changes

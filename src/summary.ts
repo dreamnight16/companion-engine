@@ -55,8 +55,6 @@ export function formatSummaryBlock(summary: string): string {
   ].join("\n");
 }
 
-// ---- Token 估算 ----
-
 /**
  * 粗略估算消息列表的 token 用量。
  *

@@ -1,7 +1,6 @@
 // companion-core — AI companion engine
 // Re-exports all public APIs from each module
 
-// ---- Config & Types ----
 export {
   type UserGender,
   type RelationshipType,
@@ -26,7 +25,6 @@ export {
   writeFileAtomic,
 } from "./config.js";
 
-// ---- Pipeline ----
 export {
   type PipelineContext,
   type StreamOptions,
@@ -39,20 +37,17 @@ export {
   splitForChat,
 } from "./pipeline.js";
 
-// ---- Checkpointer ----
 export {
   type Checkpointer,
   JsonCheckpointer,
   MemoryCheckpointer,
 } from "./checkpointer.js";
 
-// ---- Embedding ----
 export {
   type EmbeddingProvider,
   TfIdfEmbeddingProvider,
 } from "./embedding.js";
 
-// ---- Validation ----
 export {
   ProfileSchema,
   AppConfigSchema,
@@ -62,7 +57,6 @@ export {
   type ValidatedAppConfig,
 } from "./validation.js";
 
-// ---- LLM Safety ----
 export {
   type SafetyCheckResult,
   type SafetyChecker,
@@ -72,7 +66,6 @@ export {
   CompositeSafetyChecker,
 } from "./safety-llm.js";
 
-// ---- MBTI Inference ----
 export {
   MBTI_TYPES,
   type MBTIType,
@@ -81,14 +74,12 @@ export {
   formatMBTIContext,
 } from "./mbti-inference.js";
 
-// ---- Card Import Extras ----
 export {
   parseCAICard,
   extractGreetings,
   CARD_TEX_KEYWORDS,
 } from "./card-import-extra.js";
 
-// ---- Lore Book ----
 export {
   type LoreBook,
   type LoreBookEntry,
@@ -99,7 +90,6 @@ export {
   createEmptyLoreBook,
 } from "./lore-book.js";
 
-// ---- Personality Engine ----
 export {
   type MemoryContext,
   type LearnedInterest,
@@ -119,7 +109,6 @@ export {
   buildBreakReminder,
 } from "./girlfriend.js";
 
-// ---- Relationship System ----
 export {
   type RelationshipState,
   type ConfessionRecord,
@@ -140,7 +129,6 @@ export {
   buildStageGuidance,
 } from "./relationship.js";
 
-// ---- Emotion Model ----
 export {
   type Emotion,
   type EmotionState,
@@ -150,7 +138,6 @@ export {
   getCurrentMood,
 } from "./emotion.js";
 
-// ---- Memory System ----
 export {
   type ConversationTurn,
   type Fact,
@@ -176,7 +163,6 @@ export {
   loadLearnedInterests,
 } from "./memory.js";
 
-// ---- Safety ----
 export {
   type SafetyResult,
   type FilterLevel,
@@ -188,13 +174,11 @@ export {
   fallbackRefusal,
 } from "./safety.js";
 
-// ---- Scheduler ----
 export {
   type ScheduledTasks,
   startScheduler,
 } from "./scheduler.js";
 
-// ---- Search ----
 export {
   type SearchResult,
   needsSearch,
@@ -207,7 +191,6 @@ export {
   searchConversations,
 } from "./search-history.js";
 
-// ---- Utilities ----
 export {
   setLogLevel,
   setLogFile,
@@ -224,7 +207,6 @@ export {
   getPipelineStats,
 } from "./utils.js";
 
-// ---- Conversation Tools ----
 export { splitForChat as splitForChat_alias } from "./split.js";
 export { buildSemanticHints } from "./semantic.js";
 export {
@@ -235,7 +217,6 @@ export {
   computeHistoryLimit,
 } from "./summary.js";
 
-// ---- Model Strategy & Tuning ----
 export {
   type ModelStrategy,
   CLAUDE_STRATEGY,
@@ -254,7 +235,6 @@ export {
   formatChatExamples,
 } from "./model-tuning.js";
 
-// ---- Role Templates & MBTI ----
 export {
   type RoleTemplate,
   getTemplates,
@@ -268,20 +248,17 @@ export {
   MBTI_MAP,
 } from "./mbti.js";
 
-// ---- Card Import ----
 export {
   parseSTCard,
   extractCardFromPNG,
 } from "./card-import.js";
 
-// ---- Export ----
 export {
   exportToTXT,
   exportToMarkdown,
   exportToHTML,
 } from "./export.js";
 
-// ---- Feedback ----
 export {
   type FeedbackEntry,
   saveFeedback,
@@ -289,7 +266,6 @@ export {
   buildFeedbackContext,
 } from "./feedback.js";
 
-// ---- Storage ----
 export {
   type StorageAdapter,
   type KVStore,
@@ -297,7 +273,6 @@ export {
   MemoryStorage,
 } from "./storage.js";
 
-// ---- Pipeline Stages ----
 export { preProcessStage } from "./stages/preprocess.js";
 export { memoryStage, type SummaryState } from "./stages/memory.js";
 export { contextStage, getSession } from "./stages/context.js";
