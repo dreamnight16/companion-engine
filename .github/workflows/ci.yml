@@ -23,6 +23,12 @@ jobs:
         run: npm ci
       - name: Type check
         run: npx tsc --noEmit
+      - name: Build package
+        run: npm run build
+      - name: Verify package entrypoint
+        run: |
+          node --input-type=module -e "import('./dist/index.js').then((m) => { if (typeof m.processMessage !== 'function' || typeof m.processMessageStream !== 'function') process.exit(1); })"
+          npm pack --dry-run 2>&1 | grep -q "dist/index.js"
       - name: Run tests
         run: |
           mkdir -p data/conversations data/feedback data/relationships
